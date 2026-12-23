@@ -326,7 +326,10 @@ kbd {
 @media (max-width: 860px) {
   .only-mobile { display: inline-flex !important; }
   .brand-name { display: none; }
-  .topbar { gap: 8px; padding-left: 12px; padding-right: 12px; }
+  /* search gets its own full-width row; buttons stay on the first row */
+  .topbar { flex-wrap: wrap; gap: 8px; padding-left: 12px; padding-right: 12px; }
+  #tagsBtn { margin-left: auto; }
+  .search-wrap { order: 5; flex-basis: 100%; max-width: none; margin: 0; }
   .search-kbd { display: none; }
   #search { padding-right: 14px; }
   #addBtn { padding: 8px 11px; }
@@ -335,7 +338,22 @@ kbd {
   .grid { grid-template-columns: 1fr; gap: 9px; }
   .card { padding: 12px; }
   .card-desc { -webkit-line-clamp: 1; }
-  .grid.list .card-tags { display: none; }
+  /* list view must not squeeze the title between icon and action buttons:
+     stack everything, actions get their own row at the bottom */
+  .grid.list .card { flex-direction: column; align-items: stretch; padding: 12px; }
+  .grid.list .card-head { flex: none; }
+  .grid.list .card-desc { display: -webkit-box; }
+  .grid.list .card-note { display: block; }
+  .grid.list .card-tags { display: flex; flex-wrap: wrap; max-width: none; }
+  .card-title {
+    white-space: normal; display: -webkit-box; -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical; overflow-wrap: anywhere;
+  }
+  .card-host { white-space: normal; overflow-wrap: anywhere; }
+  .card-icon { width: 44px; height: 44px; }
+  .card-actions {
+    border-top: 1px solid var(--border); padding-top: 4px; margin-top: 2px;
+  }
   .tag-panel {
     position: fixed; top: 0; right: 0; bottom: 0; z-index: 60;
     width: min(84vw, 320px); border-radius: 0; max-height: none;
@@ -345,7 +363,7 @@ kbd {
   .tag-panel.open { transform: none; box-shadow: var(--shadow); }
   .btn, .icon-btn, .cloud-tag, .menu button { min-height: 44px; }
   .btn-small { min-height: 38px; }
-  .icon-btn { width: 42px; height: 42px; }
+  .icon-btn { width: 44px; height: 44px; }
   .tag-chip { padding: 4px 11px; }
   .modal-overlay { padding: 0; align-items: flex-end; }
   .modal {
