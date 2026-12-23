@@ -1,0 +1,24 @@
+services:
+  mezn-url:
+    image: ghcr.io/cog200fvi/mezn-url:latest
+    container_name: mezn-url
+    restart: unless-stopped
+    # Only reachable from the host itself; put Caddy + Authelia in front.
+    # Never publish this port to the public internet directly: the app has
+    # no login of its own.
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      # Set to "true" only if you need metadata fetching for intranet URLs.
+      # Loopback / link-local / cloud-metadata addresses stay blocked either way.
+      ALLOW_PRIVATE_FETCH: "false"
+    volumes:
+      - mezn-url-data:/data
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  mezn-url-data:

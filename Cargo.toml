@@ -1,0 +1,29 @@
+[package]
+name = "mezn-url"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Self-hosted personal URL launcher with pinyin tag grouping (Rust + SQLite, single binary)"
+
+[[bin]]
+name = "mezn-url"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["rt", "net", "time", "sync", "signal", "macros"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+url = "2"
+pinyin = "0.10"
+encoding_rs = "0.8"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "ico"] }
+sha2 = "0.10"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "gzip", "brotli", "stream"] }

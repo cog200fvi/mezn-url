@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>mezn-url</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%234f46e5'/%3E%3Cpath d='M38 62a14 14 0 0 0 20 0l10-10a14 14 0 1 0-20-20l-5 5' stroke='white' stroke-width='9' fill='none' stroke-linecap='round'/%3E%3Cpath d='M62 38a14 14 0 0 0-20 0L32 48a14 14 0 1 0 20 20l5-5' stroke='white' stroke-width='9' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="mezn-url 首页">
+    <svg viewBox="0 0 100 100" class="brand-mark" aria-hidden="true"><rect width="100" height="100" rx="22" fill="currentColor"/><path d="M38 62a14 14 0 0 0 20 0l10-10a14 14 0 1 0-20-20l-5 5" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M62 38a14 14 0 0 0-20 0L32 48a14 14 0 1 0 20 20l5-5" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
+    <span class="brand-name">mezn-url</span>
+  </a>
+  <div class="search-wrap">
+    <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.8-3.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <input id="search" type="search" placeholder="搜索标题、标签、备注…（支持拼音，如 gj / gongju）" autocomplete="off" enterkeyhint="search">
+    <kbd class="search-kbd">Ctrl K</kbd>
+  </div>
+  <button id="tagsBtn" class="btn btn-ghost only-mobile" type="button">标签</button>
+  <button id="addBtn" class="btn btn-primary" type="button">+ 添加</button>
+  <div class="menu-wrap">
+    <button id="menuBtn" class="btn btn-ghost btn-icon" type="button" aria-label="菜单" aria-haspopup="true">⋯</button>
+    <div id="menu" class="menu" hidden>
+      <button type="button" data-action="batch">批量添加</button>
+      <button type="button" data-action="tags">标签管理</button>
+      <button type="button" data-action="export">导出 JSON</button>
+      <button type="button" data-action="import">导入 JSON</button>
+      <button type="button" data-action="bookmarklet">Bookmarklet</button>
+      <button type="button" data-action="theme">切换深色/浅色</button>
+    </div>
+  </div>
+  <input id="importFile" type="file" accept="application/json,.json" hidden>
+</header>
+
+<div class="toolbar">
+  <span id="resultCount" class="result-count"></span>
+  <span id="activeFilters" class="active-filters"></span>
+  <span class="toolbar-spacer"></span>
+  <label class="sort-label">排序
+    <select id="sortSelect">
+      <option value="smart">智能</option>
+      <option value="recent">最近添加</option>
+      <option value="opened">最近打开</option>
+      <option value="clicks">点击最多</option>
+      <option value="title">标题拼音</option>
+    </select>
+  </label>
+  <div class="view-toggle" role="group" aria-label="视图">
+    <button id="viewGrid" type="button" title="卡片网格">▦</button>
+    <button id="viewList" type="button" title="紧凑列表">☰</button>
+  </div>
+</div>
+
+<main class="layout">
+  <section class="content">
+    <div id="loading" class="state" hidden>加载中…</div>
+    <div id="empty" class="state" hidden></div>
+    <div id="grid" class="grid"></div>
+    <div class="load-more-wrap">
+      <button id="loadMore" class="btn btn-ghost" type="button" hidden>加载更多</button>
+    </div>
+  </section>
+  <div id="drawerOverlay" class="drawer-overlay" hidden></div>
+  <aside id="tagPanel" class="tag-panel" aria-label="标签筛选">
+    <div class="tag-panel-head">
+      <h2>标签</h2>
+      <button id="clearTags" class="btn btn-ghost btn-small" type="button">清除筛选</button>
+      <button id="closeTags" class="btn btn-ghost btn-icon only-mobile" type="button" aria-label="关闭标签面板">✕</button>
+    </div>
+    <div id="tagGroups"></div>
+  </aside>
+</main>
+
+<!-- Add / Edit modal -->
+<div id="editModal" class="modal-overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <div class="modal-head">
+      <h2 id="editTitle">添加 URL</h2>
+      <button class="btn btn-ghost btn-icon" type="button" data-close aria-label="关闭">✕</button>
+    </div>
+    <form id="editForm" novalidate>
+      <div class="field">
+        <label for="fUrl">URL</label>
+        <div class="url-row">
+          <input id="fUrl" type="url" placeholder="https://example.com" autocomplete="off" required>
+          <button id="fetchBtn" class="btn btn-ghost" type="button">抓取信息</button>
+        </div>
+        <p id="fetchStatus" class="hint"></p>
+      </div>
+      <div class="icon-row">
+        <div id="iconPreview" class="icon-preview"></div>
+        <div class="icon-actions">
+          <span class="field-label">图标 <span id="iconSourceBadge" class="badge" hidden>手动</span></span>
+          <div>
+            <button id="uploadIconBtn" class="btn btn-ghost btn-small" type="button">上传图标</button>
+            <button id="resetIconBtn" class="btn btn-ghost btn-small" type="button">恢复自动</button>
+          </div>
+          <p class="hint">支持 PNG/JPEG/GIF/WebP/ICO，不支持 SVG</p>
+        </div>
+        <input id="iconFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/x-icon,.ico" hidden>
+      </div>
+      <div class="field">
+        <label for="fTitle">标题 <span id="titleSourceBadge" class="badge" hidden>手动</span>
+          <button id="restoreTitle" class="link-btn" type="button" hidden>恢复自动</button>
+        </label>
+        <input id="fTitle" type="text" maxlength="300" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="fDesc">描述 <span id="descSourceBadge" class="badge" hidden>手动</span>
+          <button id="restoreDesc" class="link-btn" type="button" hidden>恢复自动</button>
+        </label>
+        <textarea id="fDesc" rows="2" maxlength="2000"></textarea>
+      </div>
+      <div class="field">
+        <label for="fNote">备注 Note</label>
+        <textarea id="fNote" rows="3" maxlength="10000" placeholder="账号提示、用途、备用地址…（参与搜索）"></textarea>
+      </div>
+      <div class="field">
+        <label for="fTagInput">标签</label>
+        <div id="tagInputBox" class="tag-input-box">
+          <span id="tagChips"></span>
+          <input id="fTagInput" type="text" placeholder="输入后空格/逗号/回车确认，可拼音搜索已有标签" autocomplete="off">
+        </div>
+        <div id="tagSuggest" class="tag-suggest" hidden></div>
+        <p class="hint">中文标签自动按拼音首字母分组，如「工具」归入 G 组；@ 开头置顶。</p>
+      </div>
+      <label class="check-row"><input id="fPinned" type="checkbox"> 置顶</label>
+      <div class="modal-foot">
+        <button id="deleteBtn" class="btn btn-danger" type="button" hidden>删除</button>
+        <span class="toolbar-spacer"></span>
+        <button class="btn btn-ghost" type="button" data-close>取消</button>
+        <button id="saveBtn" class="btn btn-primary" type="submit">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Detail modal -->
+<div id="detailModal" class="modal-overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <h2>详情</h2>
+      <button class="btn btn-ghost btn-icon" type="button" data-close aria-label="关闭">✕</button>
+    </div>
+    <div id="detailBody"></div>
+  </div>
+</div>
+
+<!-- Batch add modal -->
+<div id="batchModal" class="modal-overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <h2>批量添加</h2>
+      <button class="btn btn-ghost btn-icon" type="button" data-close aria-label="关闭">✕</button>
+    </div>
+    <div class="field">
+      <label for="batchUrls">URL（每行一个，逐个自动抓取标题/图标）</label>
+      <textarea id="batchUrls" rows="8" placeholder="https://example.com&#10;https://example.org"></textarea>
+    </div>
+    <div class="field">
+      <label for="batchTags">共享标签（空格或逗号分隔）</label>
+      <input id="batchTags" type="text" placeholder="工具 @常用工具" autocomplete="off">
+    </div>
+    <div id="batchResult" class="batch-result"></div>
+    <div class="modal-foot">
+      <span class="toolbar-spacer"></span>
+      <button class="btn btn-ghost" type="button" data-close>关闭</button>
+      <button id="batchStart" class="btn btn-primary" type="button">开始添加</button>
+    </div>
+  </div>
+</div>
+
+<!-- Tag management modal -->
+<div id="tagsModal" class="modal-overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <h2>标签管理</h2>
+      <button class="btn btn-ghost btn-icon" type="button" data-close aria-label="关闭">✕</button>
+    </div>
+    <p class="hint">改名改成已有标签即合并；分组字母可手动修正多音字，修正后不再自动覆盖。</p>
+    <div id="tagManageList" class="tag-manage-list"></div>
+  </div>
+</div>
+
+<!-- Bookmarklet / help modal -->
+<div id="helpModal" class="modal-overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <h2>Bookmarklet 与快捷键</h2>
+      <button class="btn btn-ghost btn-icon" type="button" data-close aria-label="关闭">✕</button>
+    </div>
+    <p>把下面的链接拖到浏览器书签栏，在任意网页点击即可把当前页添加到 mezn-url：</p>
+    <p><a id="bookmarkletLink" class="btn btn-primary" href="#">添加到 mezn-url</a></p>
+    <ul class="shortcut-list">
+      <li><kbd>Ctrl/⌘ K</kbd> 或 <kbd>/</kbd> 聚焦搜索</li>
+      <li><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 选择条目，<kbd>Enter</kbd> 打开</li>
+      <li><kbd>n</kbd> 新建，<kbd>Esc</kbd> 关闭弹窗</li>
+    </ul>
+    <p class="hint">搜索支持拼音：输入 gj 或 gongju 都能找到「工具」；多个关键词空格分隔为 AND；标签多选同样为 AND。</p>
+  </div>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script src="/app.js" defer></script>
+</body>
+</html>
