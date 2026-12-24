@@ -5,8 +5,9 @@ const $ = (id) => document.getElementById(id);
 const state = {
   links: [],
   total: 0,
-  offset: 0,
-  limit: 60,
+  page: 1,
+  pageSize: [12, 24, 48, 96].includes(Number(localStorage.getItem('mezn-page-size')))
+    ? Number(localStorage.getItem('mezn-page-size')) : 24,
   q: '',
   tagIds: new Set(),
   sort: localStorage.getItem('mezn-sort') || 'smart',
@@ -194,26 +195,37 @@ function toggleTagFilter(id) {
 
 // ---------- links list ----------
 
+function totalPages() {
+  return Math.max(1, Math.ceil(state.total / state.pageSize));
+}
+
+// reset=true goes back to page 1 (search/filter/sort changed);
+// reset=false reloads the current page (after edit/delete/pin, page turns).
 async function loadLinks(reset) {
   if (state.loading) return;
   state.loading = true;
-  if (reset) {
-    state.offset = 0;
-    state.selected = -1;
-  }
-  $('loading').hidden = state.links.length > 0 && !reset;
+  if (reset) state.page = 1;
+  state.selected = -1;
+  $('loading').hidden = state.links.length > 0;
   try {
-    const params = new URLSearchParams({
-      q: state.q,
-      tags: [...state.tagIds].join(','),
-      sort: state.sort,
-      limit: String(state.limit),
-      offset: String(state.offset),
-    });
-    const data = await api('/api/links?' + params.toString());
-    state.total = data.total;
-    state.links = reset ? data.links : state.links.concat(data.links);
-    state.offset = state.links.length;
+    for (;;) {
+      const params = new URLSearchParams({
+        q: state.q,
+        tags: [...state.tagIds].join(','),
+        sort: state.sort,
+        limit: String(state.pageSize),
+        offset: String((state.page - 1) * state.pageSize),
+      });
+      const data = await api('/api/links?' + params.toString());
+      state.total = data.total;
+      // e.g. deleted the last item of the last page: step back a page
+      if (data.links.length === 0 && state.total > 0 && state.page > totalPages()) {
+        state.page = totalPages();
+        continue;
+      }
+      state.links = data.links;
+      break;
+    }
     renderLinks();
   } catch (err) {
     toast(err.message, true);
@@ -223,12 +235,97 @@ async function loadLinks(reset) {
   }
 }
 
+function goToPage(page) {
+  const target = Math.min(Math.max(1, page), totalPages());
+  if (target === state.page || state.loading) return;
+  state.page = target;
+  loadLinks(false).then(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+}
+
+function renderPager() {
+  const pager = $('pager');
+  pager.replaceChildren();
+  if (state.total === 0) {
+    pager.hidden = true;
+    return;
+  }
+  pager.hidden = false;
+  const pages = totalPages();
+  const cur = state.page;
+  const pageBtn = (label, page, opts = {}) => {
+    const btn = el('button', 'pager-btn' + (opts.current ? ' current' : ''), label);
+    btn.type = 'button';
+    btn.disabled = Boolean(opts.disabled);
+    if (opts.current) btn.setAttribute('aria-current', 'page');
+    if (opts.aria) btn.setAttribute('aria-label', opts.aria);
+    btn.addEventListener('click', () => goToPage(page));
+    return btn;
+  };
+  pager.appendChild(pageBtn('‹', cur - 1, { disabled: cur <= 1, aria: '上一页' }));
+  const nums = [...new Set([1, pages, cur - 1, cur, cur + 1])]
+    .filter((n) => n >= 1 && n <= pages)
+    .sort((a, b) => a - b);
+  let prev = 0;
+  for (const n of nums) {
+    if (prev && n - prev > 1) pager.appendChild(el('span', 'pager-ellipsis', '…'));
+    pager.appendChild(pageBtn(String(n), n, { current: n === cur }));
+    prev = n;
+  }
+  pager.appendChild(pageBtn('›', cur + 1, { disabled: cur >= pages, aria: '下一页' }));
+
+  const sizeWrap = el('label', 'page-size');
+  sizeWrap.appendChild(document.createTextNode('每页 '));
+  const sizeSelect = document.createElement('select');
+  for (const size of [12, 24, 48, 96]) {
+    const opt = el('option', null, String(size));
+    opt.value = String(size);
+    sizeSelect.appendChild(opt);
+  }
+  sizeSelect.value = String(state.pageSize);
+  sizeSelect.setAttribute('aria-label', '每页条数');
+  sizeSelect.addEventListener('change', () => {
+    const firstVisible = (state.page - 1) * state.pageSize;
+    state.pageSize = Number(sizeSelect.value);
+    localStorage.setItem('mezn-page-size', String(state.pageSize));
+    state.page = Math.floor(firstVisible / state.pageSize) + 1;
+    loadLinks(false);
+  });
+  sizeWrap.appendChild(sizeSelect);
+  sizeWrap.appendChild(document.createTextNode(' 条'));
+  pager.appendChild(sizeWrap);
+
+  if (pages > 7) {
+    const jumpWrap = el('span', 'page-jump');
+    const jumpInput = document.createElement('input');
+    jumpInput.type = 'number';
+    jumpInput.min = '1';
+    jumpInput.max = String(pages);
+    jumpInput.placeholder = '页码';
+    jumpInput.setAttribute('aria-label', '跳转到页码');
+    const jump = () => {
+      const target = Number(jumpInput.value);
+      if (target >= 1) goToPage(target);
+    };
+    jumpInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') jump();
+    });
+    const jumpBtn = el('button', 'pager-btn pager-jump-btn', '跳转');
+    jumpBtn.type = 'button';
+    jumpBtn.addEventListener('click', jump);
+    jumpWrap.append(jumpInput, jumpBtn);
+    pager.appendChild(jumpWrap);
+  }
+}
+
 function renderLinks() {
   const grid = $('grid');
   grid.replaceChildren();
   state.links.forEach((link, index) => grid.appendChild(cardNode(link, index)));
-  $('resultCount').textContent = state.total > 0 ? '共 ' + state.total + ' 条' : '';
-  $('loadMore').hidden = state.links.length >= state.total;
+  $('resultCount').textContent = state.total > 0
+    ? '共 ' + state.total + ' 条' + (totalPages() > 1
+      ? ' · 第 ' + state.page + '/' + totalPages() + ' 页' : '')
+    : '';
+  renderPager();
   const empty = $('empty');
   if (state.links.length === 0) {
     empty.hidden = false;
@@ -339,7 +436,7 @@ async function togglePin(link) {
       body: JSON.stringify(linkToPayload(link, { pinned: !link.pinned })),
     });
     Object.assign(link, data.link);
-    await loadLinks(true);
+    await loadLinks(false);
   } catch (err) {
     toast(err.message, true);
   }
@@ -645,7 +742,7 @@ async function saveForm(event) {
     }
     hideModal('editModal');
     await loadTags();
-    await loadLinks(true);
+    await loadLinks(!form.editingId);
   } catch (err) {
     if (err.status === 409 && err.data && err.data.existing) {
       const existing = err.data.existing;
@@ -743,7 +840,7 @@ function openDetail(link) {
       hideModal('detailModal');
       toast('已删除');
       await loadTags();
-      await loadLinks(true);
+      await loadLinks(false);
     } catch (err) {
       toast(err.message, true);
     }
@@ -856,7 +953,7 @@ function renderTagManage() {
         });
         toast('标签已更新');
         await loadTags();
-        await loadLinks(true);
+        await loadLinks(false);
         renderTagManage();
       } catch (err) {
         toast(err.message, true);
@@ -870,7 +967,7 @@ function renderTagManage() {
         await api('/api/tags/' + tag.id, { method: 'DELETE' });
         toast('标签已删除');
         await loadTags();
-        await loadLinks(true);
+        await loadLinks(false);
         renderTagManage();
       } catch (err) {
         toast(err.message, true);
@@ -974,6 +1071,12 @@ document.addEventListener('keydown', (event) => {
       ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols,
     }[event.key];
     selectCard(state.selected < 0 ? 0 : current + delta);
+  } else if (event.key === 'PageDown') {
+    event.preventDefault();
+    goToPage(state.page + 1);
+  } else if (event.key === 'PageUp') {
+    event.preventDefault();
+    goToPage(state.page - 1);
   } else if (event.key === 'Enter' && state.selected >= 0) {
     event.preventDefault();
     openLink(state.links[state.selected]);
@@ -1022,7 +1125,6 @@ function init() {
   });
 
   $('addBtn').addEventListener('click', () => openAdd());
-  $('loadMore').addEventListener('click', () => loadLinks(false));
   $('sortSelect').addEventListener('change', () => {
     state.sort = $('sortSelect').value;
     localStorage.setItem('mezn-sort', state.sort);
@@ -1138,7 +1240,7 @@ function init() {
       hideModal('editModal');
       toast('已删除');
       await loadTags();
-      await loadLinks(true);
+      await loadLinks(false);
     } catch (err) {
       toast(err.message, true);
     }

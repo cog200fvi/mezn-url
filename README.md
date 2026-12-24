@@ -22,7 +22,7 @@ podman run -d --name mezn-url \
   ghcr.io/cog200fvi/mezn-url:latest
 ```
 
-镜像支持 `linux/amd64` 与 `linux/arm64`，标签有 `latest`、`v0.1.1`、`0.1.1` 等。
+镜像支持 `linux/amd64` 与 `linux/arm64`，标签有 `latest`、`v0.1.2`、`0.1.2` 等。
 
 > ⚠️ **端口只绑 `127.0.0.1`（或只放在反代所在的容器网络里），绝不要直接暴露到公网。**
 > 本应用没有登录功能，任何能访问到端口的人都能增删你的收藏。鉴权完全靠前置的 Authelia。

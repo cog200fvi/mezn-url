@@ -59,9 +59,7 @@
     <div id="loading" class="state" hidden>加载中…</div>
     <div id="empty" class="state" hidden></div>
     <div id="grid" class="grid"></div>
-    <div class="load-more-wrap">
-      <button id="loadMore" class="btn btn-ghost" type="button" hidden>加载更多</button>
-    </div>
+    <nav id="pager" class="pager" aria-label="分页" hidden></nav>
   </section>
   <div id="drawerOverlay" class="drawer-overlay" hidden></div>
   <aside id="tagPanel" class="tag-panel" aria-label="标签筛选">
@@ -198,6 +196,7 @@
       <li><kbd>Ctrl/⌘ K</kbd> 或 <kbd>/</kbd> 聚焦搜索</li>
       <li><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 选择条目，<kbd>Enter</kbd> 打开</li>
       <li><kbd>n</kbd> 新建，<kbd>Esc</kbd> 关闭弹窗</li>
+      <li><kbd>PageUp</kbd> / <kbd>PageDown</kbd> 上一页 / 下一页</li>
     </ul>
     <p class="hint">搜索支持拼音：输入 gj 或 gongju 都能找到「工具」；多个关键词空格分隔为 AND；标签多选同样为 AND。</p>
   </div>
