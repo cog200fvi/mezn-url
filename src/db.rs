@@ -109,6 +109,7 @@ pub fn open_db(data_dir: &Path) -> Result<Connection, String> {
          CREATE INDEX IF NOT EXISTS idx_links_pinned ON links(pinned, last_opened_at);",
     )
     .map_err(|e| e.to_string())?;
+    delete_orphan_tags(&conn)?;
     Ok(conn)
 }
 
@@ -217,14 +218,13 @@ pub fn list_links(
     }
     if !tag_ids.is_empty() {
         let placeholders = vec!["?"; tag_ids.len()].join(",");
+        // Any selected tag matches (OR): selecting more tags widens the list.
         conditions.push(format!(
-            "id IN (SELECT link_id FROM link_tags WHERE tag_id IN ({placeholders})
-                    GROUP BY link_id HAVING COUNT(DISTINCT tag_id) = ?)"
+            "id IN (SELECT link_id FROM link_tags WHERE tag_id IN ({placeholders}))"
         ));
         for id in tag_ids {
             args.push((*id).into());
         }
-        args.push((tag_ids.len() as i64).into());
     }
     let where_clause = if conditions.is_empty() {
         String::new()
@@ -311,6 +311,17 @@ fn compute_search_text(input: &LinkInput, tag_names: &[String]) -> String {
     pinyin_util::search_index(&parts)
 }
 
+/// Tags no longer attached to any link are removed, so the tag panel
+/// never shows leftovers with a count of 0.
+fn delete_orphan_tags(conn: &Connection) -> Result<(), String> {
+    conn.execute(
+        "DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM link_tags)",
+        [],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 fn set_link_tags(
     conn: &Connection,
     link_id: i64,
@@ -335,6 +346,7 @@ fn set_link_tags(
         .map_err(|e| e.to_string())?;
         names.push(name);
     }
+    delete_orphan_tags(conn)?;
     Ok(names)
 }
 
@@ -480,6 +492,9 @@ pub fn delete_link(conn: &Connection, id: i64) -> Result<bool, String> {
     let n = conn
         .execute("DELETE FROM links WHERE id = ?1", params![id])
         .map_err(|e| e.to_string())?;
+    if n > 0 {
+        delete_orphan_tags(conn)?;
+    }
     Ok(n > 0)
 }
 
@@ -516,7 +531,7 @@ pub fn list_tags(conn: &Connection, query: &str) -> Result<Vec<Tag>, String> {
         .prepare(
             "SELECT t.id, t.name, t.pinyin, t.initials, t.group_key, t.group_override,
                     COUNT(lt.link_id) AS count
-             FROM tags t LEFT JOIN link_tags lt ON lt.tag_id = t.id
+             FROM tags t JOIN link_tags lt ON lt.tag_id = t.id
              GROUP BY t.id
              ORDER BY CASE COALESCE(t.group_override, t.group_key)
                         WHEN '@' THEN 0 WHEN '#' THEN 2 ELSE 1 END,
@@ -643,9 +658,16 @@ pub fn update_tag(
         )
         .map_err(|e| e.to_string())?;
     }
-    let tag = list_tags(&tx, "")?
-        .into_iter()
-        .find(|t| t.id == effective_id)
+    let tag = tx
+        .query_row(
+            "SELECT t.id, t.name, t.pinyin, t.initials, t.group_key, t.group_override,
+                    (SELECT COUNT(*) FROM link_tags lt WHERE lt.tag_id = t.id) AS count
+             FROM tags t WHERE t.id = ?1",
+            params![effective_id],
+            tag_from_row,
+        )
+        .optional()
+        .map_err(|e| e.to_string())?
         .ok_or("标签不存在")?;
     tx.commit().map_err(|e| e.to_string())?;
     Ok(tag)
@@ -751,7 +773,7 @@ mod tests {
         let (_, total) = list_links(&conn, "工具 nonexistent", &[], "smart", 10, 0).unwrap();
         assert_eq!(total, 0);
 
-        // Tag AND filter.
+        // Tag filter: any selected tag matches.
         let tag_ids: Vec<i64> = link.tags.iter().map(|t| t.id).collect();
         let (_, total) = list_links(&conn, "", &tag_ids, "smart", 10, 0).unwrap();
         assert_eq!(total, 1);
@@ -760,6 +782,54 @@ mod tests {
         let after = get_link(&conn, link.id).unwrap().unwrap();
         assert_eq!(after.click_count, 1);
         assert!(after.last_opened_at.is_some());
+    }
+
+    #[test]
+    fn tag_filter_is_or_and_orphan_tags_are_removed() {
+        let mut conn = test_db();
+        let mk = |conn: &mut Connection, url: &str, tags: Vec<&str>| {
+            let mut input = sample_input();
+            input.url = url.into();
+            input.normalized_url = url.into();
+            input.tag_names = tags.into_iter().map(String::from).collect();
+            create_link(conn, &input).unwrap()
+        };
+        let a = mk(&mut conn, "https://a.example.com/", vec!["工具"]);
+        mk(&mut conn, "https://b.example.com/", vec!["动画"]);
+        mk(&mut conn, "https://c.example.com/", vec!["工具", "动画"]);
+        let tags = list_tags(&conn, "").unwrap();
+        assert_eq!(tags.len(), 2);
+        let ids: Vec<i64> = tags.iter().map(|t| t.id).collect();
+        // OR: all three links match at least one selected tag.
+        let (_, total) = list_links(&conn, "", &ids, "smart", 10, 0).unwrap();
+        assert_eq!(total, 3);
+
+        // Removing the last use of a tag removes the tag itself.
+        let mut input = sample_input();
+        input.url = a.url.clone();
+        input.normalized_url = a.url.clone();
+        input.tag_names = vec![];
+        update_link(&mut conn, a.id, &input).unwrap();
+        let names: Vec<String> = list_tags(&conn, "")
+            .unwrap()
+            .into_iter()
+            .map(|t| t.name)
+            .collect();
+        assert!(names.contains(&"工具".to_string())); // still used by c
+                                                      // Deleting links drops their now-unused tags too.
+        let (links, _) = list_links(&conn, "", &[], "smart", 10, 0).unwrap();
+        for link in links {
+            delete_link(&conn, link.id).unwrap();
+        }
+        assert!(list_tags(&conn, "").unwrap().is_empty());
+        // A pre-existing orphan row is hidden from the list.
+        conn.execute(
+            "INSERT INTO tags (name, name_lower, pinyin, initials, group_key)
+             VALUES ('测试工具', '测试工具', 'ceshigongju', 'csgj', 'C')",
+            [],
+        )
+        .unwrap();
+        assert!(list_tags(&conn, "").unwrap().is_empty());
     }
 
     #[test]
