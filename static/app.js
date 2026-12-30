@@ -72,14 +72,20 @@ function iconNode(iconPath, title, host, className) {
     img.addEventListener('error', () => {
       img.remove();
       box.textContent = letterFor(title, host);
-      box.style.background = 'hsl(' + hostHue(host) + ' 55% 45%)';
+      box.style.background = glassBg(host);
     });
     box.appendChild(img);
   } else {
     box.textContent = letterFor(title, host);
-    box.style.background = 'hsl(' + hostHue(host) + ' 55% 45%)';
+    box.style.background = glassBg(host);
   }
   return box;
+}
+
+function glassBg(host) {
+  const h = hostHue(host);
+  return 'linear-gradient(135deg, hsla(' + h + ', 72%, 66%, .82), '
+    + 'hsla(' + ((h + 45) % 360) + ', 70%, 52%, .78))';
 }
 
 function letterFor(title, host) {
@@ -1145,7 +1151,24 @@ function init() {
     renderTags();
     loadLinks(true);
   });
-  $('tagsBtn').addEventListener('click', openDrawer);
+  $('railHome').addEventListener('click', () => {
+    $('search').value = '';
+    state.q = '';
+    state.tagIds.clear();
+    renderTags();
+    loadLinks(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  $('railSearch').addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    $('search').focus();
+    $('search').select();
+  });
+  $('railAdd').addEventListener('click', () => openAdd());
+  $('railTags').addEventListener('click', () => {
+    if (window.innerWidth <= 860) openDrawer();
+    else $('tagPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   $('closeTags').addEventListener('click', closeDrawer);
   $('drawerOverlay').addEventListener('click', closeDrawer);
 
