@@ -246,21 +246,18 @@ kbd {
 .active-filters .tag-chip {
   background: var(--accent-soft); border-radius: 999px; padding: 2px 10px;
 }
-.card-actions { display: flex; gap: 4px; margin-top: auto; }
+.pin-mark { color: var(--accent); font-size: 12px; }
 .icon-btn {
   background: none; border: none; cursor: pointer; color: var(--muted);
   width: 34px; height: 34px; border-radius: 8px; font-size: 15px;
   display: inline-flex; align-items: center; justify-content: center;
 }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); }
-.icon-btn.pinned { color: var(--accent); }
-.card-meta { color: var(--muted); font-size: 12px; margin-left: auto; align-self: center; }
 
 .grid.list .card { flex-direction: row; align-items: center; padding: 12px 8px; }
 .grid.list .card-desc, .grid.list .card-note { display: none; }
 .grid.list .card-head { flex: 1; }
 .grid.list .card-tags { flex-wrap: nowrap; overflow: hidden; max-width: 38%; }
-.grid.list .card-actions { margin-top: 0; }
 
 /* ---------- tag panel ---------- */
 .tag-panel {
@@ -446,9 +443,6 @@ kbd {
   }
   .card-host { white-space: normal; overflow-wrap: anywhere; }
   .card-icon { width: 44px; height: 44px; }
-  .card-actions {
-    border-top: 1px solid var(--border); padding: 4px 0 0 54px; margin-top: 2px;
-  }
   .tag-panel {
     position: fixed; top: 0; right: 0; bottom: 0; z-index: 60;
     width: min(84vw, 320px); border-radius: 0; max-height: none;

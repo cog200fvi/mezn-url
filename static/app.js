@@ -359,17 +359,18 @@ function cardNode(link, index) {
   const head = el('div', 'card-head');
   head.appendChild(iconNode(link.icon_path, link.title, link.host, 'card-icon'));
   const titles = el('div', 'card-titles');
-  titles.appendChild(el('div', 'card-title', link.title || link.host));
+  const titleDiv = el('div', 'card-title');
+  if (link.pinned) titleDiv.appendChild(el('span', 'pin-mark', '★ '));
+  titleDiv.appendChild(document.createTextNode(link.title || link.host));
+  titles.appendChild(titleDiv);
   titles.appendChild(el('div', 'card-host', link.host));
   head.appendChild(titles);
-  const pinBtn = el('button', 'icon-btn' + (link.pinned ? ' pinned' : ''), link.pinned ? '★' : '☆');
-  pinBtn.type = 'button';
-  pinBtn.title = link.pinned ? '取消置顶' : '置顶';
-  pinBtn.addEventListener('click', async (e) => {
-    e.stopPropagation();
-    await togglePin(link);
-  });
-  head.appendChild(pinBtn);
+  const detailBtn = el('button', 'icon-btn', 'ⓘ');
+  detailBtn.type = 'button';
+  detailBtn.title = '详情';
+  detailBtn.setAttribute('aria-label', '详情');
+  detailBtn.addEventListener('click', (e) => { e.stopPropagation(); openDetail(link); });
+  head.appendChild(detailBtn);
   card.appendChild(head);
 
   if (link.description) card.appendChild(el('div', 'card-desc', link.description));
@@ -391,28 +392,6 @@ function cardNode(link, index) {
     }
     card.appendChild(tagsRow);
   }
-
-  const actions = el('div', 'card-actions');
-  const detailBtn = el('button', 'icon-btn', 'ⓘ');
-  detailBtn.type = 'button';
-  detailBtn.title = '详情';
-  detailBtn.addEventListener('click', (e) => { e.stopPropagation(); openDetail(link); });
-  const editBtn = el('button', 'icon-btn', '✎');
-  editBtn.type = 'button';
-  editBtn.title = '编辑';
-  editBtn.addEventListener('click', (e) => { e.stopPropagation(); openEdit(link); });
-  const refreshBtn = el('button', 'icon-btn', '↻');
-  refreshBtn.type = 'button';
-  refreshBtn.title = '重新抓取（不覆盖手动修改）';
-  refreshBtn.addEventListener('click', async (e) => {
-    e.stopPropagation();
-    await refreshLink(link);
-  });
-  actions.append(detailBtn, editBtn, refreshBtn);
-  if (link.click_count > 0) {
-    actions.appendChild(el('span', 'card-meta', '打开 ' + link.click_count + ' 次'));
-  }
-  card.appendChild(actions);
 
   card.addEventListener('click', () => openLink(link));
   return card;
@@ -828,6 +807,12 @@ function openDetail(link) {
   const openBtn = el('button', 'btn btn-primary', '打开');
   openBtn.type = 'button';
   openBtn.addEventListener('click', () => openLink(link));
+  const pinBtn = el('button', 'btn', link.pinned ? '取消置顶' : '置顶');
+  pinBtn.type = 'button';
+  pinBtn.addEventListener('click', async () => {
+    await togglePin(link);
+    openDetail(link);
+  });
   const editBtn = el('button', 'btn', '编辑');
   editBtn.type = 'button';
   editBtn.addEventListener('click', () => { hideModal('detailModal'); openEdit(link); });
@@ -851,7 +836,7 @@ function openDetail(link) {
       toast(err.message, true);
     }
   });
-  actions.append(openBtn, editBtn, refreshBtn, deleteBtn);
+  actions.append(openBtn, pinBtn, editBtn, refreshBtn, deleteBtn);
   body.appendChild(actions);
   showModal('detailModal');
 }
