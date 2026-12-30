@@ -11,7 +11,7 @@ const state = {
   q: '',
   tagIds: new Set(),
   sort: localStorage.getItem('mezn-sort') || 'smart',
-  view: localStorage.getItem('mezn-view') || (window.innerWidth <= 860 ? 'list' : 'grid'),
+  view: localStorage.getItem('mezn-view') || 'list',
   tags: [],
   selected: -1,
   loading: false,
@@ -124,10 +124,24 @@ function toggleTheme() {
   localStorage.setItem('mezn-theme', next);
 }
 
+// Desktop keeps grid + list (default list); mobile is list-only.
 function applyView() {
-  $('grid').classList.toggle('list', state.view === 'list');
-  $('viewGrid').classList.toggle('active', state.view === 'grid');
-  $('viewList').classList.toggle('active', state.view === 'list');
+  const view = window.innerWidth <= 860 ? 'list' : state.view;
+  $('grid').classList.toggle('list', view === 'list');
+  $('viewGrid').classList.toggle('active', view === 'grid');
+  $('viewList').classList.toggle('active', view === 'list');
+}
+
+// ---------- search overlay ----------
+
+function openSearch() {
+  $('searchOverlay').hidden = false;
+  $('search').focus();
+  $('search').select();
+}
+function closeSearch() {
+  $('searchOverlay').hidden = true;
+  $('search').blur();
 }
 
 // ---------- tags panel ----------
@@ -182,6 +196,19 @@ function renderTags() {
 function renderActiveFilters() {
   const wrap = $('activeFilters');
   wrap.replaceChildren();
+  $('railSearch').classList.toggle('active', state.q !== '');
+  if (state.q) {
+    const chip = el('button', 'tag-chip', '“' + state.q + '” ✕');
+    chip.type = 'button';
+    chip.title = '清除搜索';
+    chip.addEventListener('click', () => {
+      $('search').value = '';
+      state.q = '';
+      renderActiveFilters();
+      loadLinks(true);
+    });
+    wrap.appendChild(chip);
+  }
   for (const id of state.tagIds) {
     const tag = state.tags.find((t) => t.id === id);
     if (!tag) continue;
@@ -1033,12 +1060,12 @@ function selectCard(index) {
 document.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault();
-    $('search').focus();
-    $('search').select();
+    openSearch();
     return;
   }
   if (event.key === 'Escape') {
-    if (anyModalOpen()) closeTopModal();
+    if (!$('searchOverlay').hidden) closeSearch();
+    else if (anyModalOpen()) closeTopModal();
     else closeDrawer();
     return;
   }
@@ -1050,7 +1077,7 @@ document.addEventListener('keydown', (event) => {
   if (typing || anyModalOpen()) return;
   if (event.key === '/') {
     event.preventDefault();
-    $('search').focus();
+    openSearch();
   } else if (event.key === 'n' && !event.ctrlKey && !event.metaKey) {
     event.preventDefault();
     openAdd();
@@ -1090,6 +1117,7 @@ function closeDrawer() {
 function init() {
   initTheme();
   applyView();
+  window.addEventListener('resize', applyView);
   $('sortSelect').value = state.sort;
 
   const bookmarklet = "javascript:window.open('"
@@ -1100,6 +1128,7 @@ function init() {
 
   const onSearch = debounce(() => {
     state.q = $('search').value.trim();
+    renderActiveFilters();
     loadLinks(true);
   }, 180);
   $('search').addEventListener('input', onSearch);
@@ -1107,15 +1136,14 @@ function init() {
     if (event.key === 'Enter') {
       event.preventDefault();
       const link = state.links[state.selected >= 0 ? state.selected : 0];
-      if (link) openLink(link);
+      if (link) { closeSearch(); openLink(link); }
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
-      $('search').blur();
+      closeSearch();
       selectCard(0);
     }
   });
 
-  $('addBtn').addEventListener('click', () => openAdd());
   $('sortSelect').addEventListener('change', () => {
     state.sort = $('sortSelect').value;
     localStorage.setItem('mezn-sort', state.sort);
@@ -1144,16 +1172,13 @@ function init() {
     loadLinks(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
-  $('railSearch').addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    $('search').focus();
-    $('search').select();
+  $('railSearch').addEventListener('click', openSearch);
+  $('searchClose').addEventListener('click', closeSearch);
+  $('searchOverlay').addEventListener('click', (e) => {
+    if (e.target === $('searchOverlay')) closeSearch();
   });
   $('railAdd').addEventListener('click', () => openAdd());
-  $('railTags').addEventListener('click', () => {
-    if (window.innerWidth <= 860) openDrawer();
-    else $('tagPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
+  $('railTags').addEventListener('click', openDrawer);
   $('closeTags').addEventListener('click', closeDrawer);
   $('drawerOverlay').addEventListener('click', closeDrawer);
 
@@ -1310,8 +1335,6 @@ function init() {
       if (window.location.pathname === '/add' && params.get('url')) {
         openAdd({ url: params.get('url'), title: params.get('title') || '' });
         window.history.replaceState(null, '', '/');
-      } else if (window.matchMedia('(pointer: fine)').matches) {
-        $('search').focus();
       }
     })
     .catch((err) => toast('加载失败：' + err.message, true));

@@ -32,15 +32,14 @@
   </div>
 </nav>
 <div class="shell">
-<header class="topbar">
-  <div class="search-wrap">
-    <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.8-3.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+<input id="importFile" type="file" accept="application/json,.json" hidden>
+<div id="searchOverlay" class="search-overlay" hidden>
+  <div class="search-box" role="search">
     <input id="search" type="search" placeholder="搜索标题、标签、备注…（支持拼音，如 gj / gongju）" autocomplete="off" enterkeyhint="search">
-    <kbd class="search-kbd">Ctrl K</kbd>
+    <button id="searchClose" class="icon-btn" type="button" aria-label="关闭搜索">✕</button>
   </div>
-  <button id="addBtn" class="btn btn-primary" type="button">+ 添加</button>
-  <input id="importFile" type="file" accept="application/json,.json" hidden>
-</header>
+  <p class="search-hint">输入即筛选 · 回车打开第一条 · Esc 关闭</p>
+</div>
 
 <div class="toolbar">
   <span id="resultCount" class="result-count"></span>
@@ -65,7 +64,7 @@
   <section class="content">
     <div id="loading" class="state" hidden>加载中…</div>
     <div id="empty" class="state" hidden></div>
-    <div id="grid" class="grid"></div>
+    <div id="grid" class="grid list"></div>
     <nav id="pager" class="pager" aria-label="分页" hidden></nav>
   </section>
   <div id="drawerOverlay" class="drawer-overlay" hidden></div>
