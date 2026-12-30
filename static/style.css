@@ -431,14 +431,8 @@ kbd {
   .toolbar { padding: calc(14px + env(safe-area-inset-top)) 12px 2px; }
   .grid { grid-template-columns: 1fr; gap: 0; }
   .card { padding: 12px 4px; }
-  .card-desc { -webkit-line-clamp: 1; }
-  /* list view must not squeeze the title between icon and action buttons:
-     stack everything, actions get their own row at the bottom */
   .grid.list .card { flex-direction: column; align-items: stretch; padding: 12px 4px; }
   .grid.list .card-head { flex: none; }
-  .grid.list .card-desc { display: -webkit-box; }
-  .grid.list .card-note { display: block; }
-  .grid.list .card-tags { display: flex; flex-wrap: wrap; max-width: none; }
   .card .card-desc, .card .card-note, .card .card-tags { display: none !important; }
   .card-title {
     white-space: normal; display: -webkit-box; -webkit-line-clamp: 2;

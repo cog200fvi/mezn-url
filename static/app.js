@@ -135,6 +135,7 @@ function applyView() {
 // ---------- search overlay ----------
 
 function openSearch() {
+  $('search').value = state.q;
   $('searchOverlay').hidden = false;
   $('search').focus();
   $('search').select();
@@ -197,6 +198,7 @@ function renderActiveFilters() {
   const wrap = $('activeFilters');
   wrap.replaceChildren();
   $('railSearch').classList.toggle('active', state.q !== '');
+  $('clearTags').hidden = state.tagIds.size === 0;
   if (state.q) {
     const chip = el('button', 'tag-chip', '“' + state.q + '” ✕');
     chip.type = 'button';
@@ -1060,7 +1062,7 @@ function selectCard(index) {
 document.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault();
-    openSearch();
+    if (!anyModalOpen()) openSearch();
     return;
   }
   if (event.key === 'Escape') {
@@ -1126,21 +1128,13 @@ function init() {
     + "+'&title='+encodeURIComponent(document.title),'_blank','width=660,height=780')";
   $('bookmarkletLink').href = bookmarklet;
 
-  const onSearch = debounce(() => {
-    state.q = $('search').value.trim();
-    renderActiveFilters();
-    loadLinks(true);
-  }, 180);
-  $('search').addEventListener('input', onSearch);
   $('search').addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
       event.preventDefault();
-      const link = state.links[state.selected >= 0 ? state.selected : 0];
-      if (link) { closeSearch(); openLink(link); }
-    } else if (event.key === 'ArrowDown') {
-      event.preventDefault();
+      state.q = $('search').value.trim();
+      renderActiveFilters();
+      loadLinks(true);
       closeSearch();
-      selectCard(0);
     }
   });
 
